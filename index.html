@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tap Tap with Lamumu</title>
+    <!-- Memuat library Phaser 3 (game engine) -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <!-- Memuat library Tone.js (untuk audio) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a202c; /* Latar belakang gelap */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <!-- Elemen div ini akan menjadi container untuk game Phaser -->
+    <div id="game-container"></div>
+
+    <script>
+        // --- GAME CONFIGURATION ---
+        const GAME_WIDTH = 600;
+        const GAME_HEIGHT = 800;
+        const NOTE_SPEED = 400; // Speed of falling notes (pixels per second)
+        const LANES = [150, 250, 350, 450];
+        const HIT_ZONE_Y = 650;
+
+        // --- SONG & BEATMAP DATABASE (LONGER SONGS) ---
+        const SONGS = {
+            'twinkleTwinkle': {
+                title: 'Twinkle, Twinkle',
+                difficulties: {
+                    easy: { bpm: 100, beatmap: [['0:0',0,'C4'],['0:2',0,'C4'],['1:0',1,'G4'],['1:2',1,'G4'],['2:0',2,'A4'],['2:2',2,'A4'],['3:0',1,'G4'],['4:0',3,'F4'],['4:2',3,'F4'],['5:0',2,'E4'],['5:2',2,'E4'],['6:0',1,'D4'],['6:2',1,'D4'],['7:0',0,'C4'],['8:0',1,'G4'],['8:2',1,'G4'],['9:0',3,'F4'],['9:2',3,'F4'],['10:0',2,'E4'],['10:2',2,'E4'],['11:0',1,'D4'],['12:0',0,'C4'],['12:2',0,'C4'],['13:0',1,'G4'],['13:2',1,'G4'],['14:0',2,'A4'],['14:2',2,'A4'],['15:0',1,'G4'],['16:0',null,null]] },
+                    normal: { bpm: 120, beatmap: [['0:0',0,'C4'],['0:2',0,'C4'],['0:3',1,'G4'],['1:1',1,'G4'],['1:3',2,'A4'],['2:1',2,'A4'],['2:3',1,'G4'],['3:1',3,'F4'],['3:3',3,'F4'],['4:1',2,'E4'],['4:3',2,'E4'],['5:1',1,'D4'],['5:3',1,'D4'],['6:1',0,'C4'],['7:0',1,'G4'],['7:2',1,'G4'],['7:3',3,'F4'],['8:1',3,'F4'],['8:3',2,'E4'],['9:1',2,'E4'],['9:3',1,'D4'],['10:1',0,'C4'],['10:3',0,'C4'],['11:1',1,'G4'],['11:3',1,'G4'],['12:1',2,'A4'],['12:3',2,'A4'],['13:1',1,'G4'],['14:0',null,null]] },
+                    hard: { bpm: 150, beatmap: [['0:0',0,'C4'],['0:1',0,'C4'],['0:2',1,'G4'],['0:3',1,'G4'],['1:0',2,'A4'],['1:1',2,'A4'],['1:2',1,'G4'],['1:3',1,'G4'],['2:0',3,'F4'],['2:1',3,'F4'],['2:2',2,'E4'],['2:3',2,'E4'],['3:0',1,'D4'],['3:1',1,'D4'],['3:2',0,'C4'],['3:3',0,'C4'],['4:0',1,'G4'],['4:1',2,'F4'],['4:2',1,'E4'],['4:3',0,'D4'],['5:0',1,'G4'],['5:1',3,'F4'],['5:2',2,'E4'],['5:3',1,'D4'],['6:0',0,'C4'],['6:1',1,'G4'],['6:2',2,'A4'],['6:3',1,'G4'],['7:0',3,'F4'],['7:1',2,'E4'],['7:2',1,'D4'],['7:3',0,'C4'],['8:0',null,null]] }
+                }
+            },
+            'rowYourBoat': {
+                title: 'Row Your Boat',
+                difficulties: {
+                    easy: { bpm: 110, beatmap: [['0:0',0,'C4'],['0:2',0,'C4'],['1:0',0,'C4'],['1:2',1,'D4'],['2:0',2,'E4'],['3:0',1,'D4'],['3:2',2,'E4'],['4:0',3,'F4'],['4:2',2,'G4'],['5:0',0,'C5'],['5:2',0,'C5'],['6:0',1,'G4'],['6:2',1,'G4'],['7:0',2,'E4'],['7:2',2,'E4'],['8:0',0,'C4'],['8:2',0,'C4'],['9:0',2,'G4'],['9:2',3,'F4'],['10:0',2,'E4'],['10:2',1,'D4'],['11:0',0,'C4'],['12:0',null,null]] },
+                    normal: { bpm: 130, beatmap: [['0:0',0,'C4'],['0:2',0,'C4'],['0:3',0,'C4'],['1:1',1,'D4'],['1:3',2,'E4'],['2:1',1,'D4'],['2:3',2,'E4'],['3:1',3,'F4'],['3:3',2,'G4'],['4:1',0,'C5'],['4:2',0,'C5'],['4:3',0,'C5'],['5:1',1,'G4'],['5:2',1,'G4'],['5:3',1,'G4'],['6:1',2,'E4'],['6:2',2,'E4'],['6:3',2,'E4'],['7:1',0,'C4'],['7:2',0,'C4'],['7:3',0,'C4'],['8:1',2,'G4'],['8:3',3,'F4'],['9:1',2,'E4'],['9:3',1,'D4'],['10:1',0,'C4'],['11:0',null,null]] },
+                    hard: { bpm: 160, beatmap: [['0:0',0,'C4'],['0:1',0,'C4'],['0:2',0,'C4'],['0:3',1,'D4'],['1:0',2,'E4'],['1:2',1,'D4'],['1:3',2,'E4'],['2:0',3,'F4'],['2:2',2,'G4'],['2:3',2,'G4'],['3:0',1,'G4'],['3:1',1,'G4'],['3:2',0,'G4'],['3:3',0,'G4'],['4:0',2,'E4'],['4:1',2,'E4'],['4:2',0,'C4'],['4:3',0,'C4'],['5:0',2,'G4'],['5:1',3,'F4'],['5:2',2,'E4'],['5:3',1,'D4'],['6:0',0,'C4'],['6:1',0,'C4'],['6:2',0,'C4'],['6:3',0,'C4'],['7:0',null,null]] }
+                }
+            },
+            'lamumuMoo': {
+                title: 'Lamumu Moo',
+                difficulties: {
+                    easy: { bpm: 120, beatmap: [['0:0',2,'E4'],['0:2',1,'D4'],['1:0',0,'C4'],['1:2',1,'D4'],['2:0',2,'E4'],['2:2',2,'E4'],['3:0',2,'E4'],['4:0',1,'D4'],['4:2',1,'D4'],['5:0',1,'D4'],['6:0',2,'E4'],['6:2',3,'G4'],['7:0',3,'G4'],['8:0',2,'E4'],['8:2',1,'D4'],['9:0',0,'C4'],['9:2',1,'D4'],['10:0',2,'E4'],['10:2',2,'E4'],['11:0',2,'E4'],['12:0',2,'E4'],['12:2',1,'D4'],['13:0',1,'D4'],['13:2',2,'E4'],['14:0',1,'D4'],['14:2',0,'C4'],['15:0',null,null]] },
+                    normal: { bpm: 140, beatmap: [['0:0',2,'E4'],['0:2',1,'D4'],['0:3',0,'C4'],['1:1',1,'D4'],['1:3',2,'E4'],['2:1',2,'E4'],['2:3',2,'E4'],['3:1',1,'D4'],['3:3',1,'D4'],['4:1',1,'D4'],['4:3',2,'E4'],['5:1',3,'G4'],['5:3',3,'G4'],['6:1',2,'E4'],['6:3',1,'D4'],['7:1',0,'C4'],['7:3',1,'D4'],['8:1',2,'E4'],['8:3',2,'E4'],['9:1',2,'E4'],['9:3',2,'E4'],['10:1',1,'D4'],['10:3',1,'D4'],['11:1',2,'E4'],['11:3',1,'D4'],['12:1',0,'C4'],['13:0',null,null]] },
+                    hard: { bpm: 170, beatmap: [['0:0',2,'E4'],['0:1',1,'D4'],['0:2',0,'C4'],['0:3',1,'D4'],['1:0',2,'E4'],['1:1',2,'E4'],['1:2',2,'E4'],['1:3',2,'E4'],['2:0',1,'D4'],['2:1',1,'D4'],['2:2',1,'D4'],['2:3',1,'D4'],['3:0',2,'E4'],['3:1',3,'G4'],['3:2',3,'G4'],['3:3',3,'G4'],['4:0',2,'E4'],['4:1',1,'D4'],['4:2',0,'C4'],['4:3',1,'D4'],['5:0',2,'E4'],['5:1',2,'E4'],['5:2',1,'D4'],['5:3',1,'D4'],['6:0',0,'C4'],['6:1',1,'D4'],['6:2',2,'E4'],['6:3',1,'D4'],['7:0',0,'C4'],['7:1',0,'C4'],['7:2',0,'C4'],['7:3',0,'C4'],['8:0',null,null]] }
+                }
+            }
+        };
+
+        // --- VISUAL ASSETS (Code-generated) ---
+        function createDynamicAssets(scene) {
+            if (scene.textures.exists('cow')) return;
+            let cowGraphics = scene.make.graphics({ x: 0, y: 0 }, false);
+            cowGraphics.fillStyle(0xffffff); cowGraphics.fillEllipse(50, 50, 100, 80);
+            cowGraphics.fillStyle(0x000000); cowGraphics.fillEllipse(80, 30, 30, 20); cowGraphics.fillEllipse(30, 70, 25, 18);
+            cowGraphics.fillStyle(0x000000); cowGraphics.fillCircle(35, 40, 8); cowGraphics.fillCircle(65, 40, 8);
+            cowGraphics.fillStyle(0xffc0cb); cowGraphics.fillEllipse(50, 65, 50, 30);
+            cowGraphics.fillStyle(0x000000); cowGraphics.fillCircle(42, 65, 4); cowGraphics.fillCircle(58, 65, 4);
+            cowGraphics.generateTexture('cow', 100, 100); cowGraphics.destroy();
+        }
+
+        // --- BUTTON CREATION HELPER ---
+        function createButton(scene, x, y, text, onClick) {
+            const button = scene.add.text(x, y, text, {
+                fontFamily: 'Arial', fontSize: '42px', color: '#4a3f35',
+                backgroundColor: '#f0e68c', padding: { x: 20, y: 10 },
+                align: 'center'
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true }).setShadow(3, 3, '#000000', 0.5);
+            button.on('pointerdown', onClick);
+            return button;
+        }
+
+        // --- SCENE: MAIN MENU ---
+        class MainMenuScene extends Phaser.Scene {
+            constructor() { super({ key: 'MainMenuScene' }); }
+            preload() { createDynamicAssets(this); }
+            create() {
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x87CEEB);
+                this.add.image(GAME_WIDTH / 2, 200, 'cow').setScale(1.5);
+                this.add.text(GAME_WIDTH / 2, 350, 'Tap Tap with Lamumu', { fontFamily: 'Arial', fontSize: '64px', color: '#ffffff', stroke: '#000000', strokeThickness: 8 }).setOrigin(0.5);
+                
+                const playMooSound = () => {
+                    if (Tone.context.state !== 'running') return;
+                    const mooSynth = new Tone.Synth({
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.1, decay: 0.2, sustain: 0.3, release: 0.5 }
+                    }).toDestination();
+                    mooSynth.triggerAttackRelease('A3', '8n', Tone.now());
+                    mooSynth.triggerAttackRelease('G3', '8n', Tone.now() + 0.1);
+                    setTimeout(() => mooSynth.dispose(), 1000);
+                };
+
+                createButton(this, GAME_WIDTH / 2, 550, 'Start Game!', () => {
+                    if (Tone.context.state !== 'running') {
+                        Tone.context.resume().then(() => {
+                            playMooSound();
+                            this.scene.start('LevelSelectScene');
+                        });
+                    } else {
+                        playMooSound();
+                        this.scene.start('LevelSelectScene');
+                    }
+                });
+            }
+        }
+
+        // --- SCENE: SONG SELECTION ---
+        class LevelSelectScene extends Phaser.Scene {
+            constructor() { super({ key: 'LevelSelectScene' }); }
+            create() {
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x87CEEB);
+                this.add.text(GAME_WIDTH / 2, 100, 'Select Song', { fontFamily: 'Arial', fontSize: '56px', color: '#ffffff', stroke: '#000000', strokeThickness: 6 }).setOrigin(0.5);
+                
+                let yPos = 250;
+                Object.keys(SONGS).forEach(songKey => {
+                    const song = SONGS[songKey];
+                    createButton(this, GAME_WIDTH / 2, yPos, song.title, () => {
+                        this.scene.start('DifficultySelectScene', { songKey: songKey });
+                    });
+                    yPos += 120;
+                });
+            }
+        }
+
+        // --- SCENE: DIFFICULTY SELECTION ---
+        class DifficultySelectScene extends Phaser.Scene {
+            constructor() { super({ key: 'DifficultySelectScene' }); }
+            init(data) { this.songKey = data.songKey; }
+            create() {
+                const songTitle = SONGS[this.songKey].title;
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x87CEEB);
+                this.add.text(GAME_WIDTH / 2, 100, songTitle, { fontFamily: 'Arial', fontSize: '48px', color: '#ffffff', stroke: '#000000', strokeThickness: 6 }).setOrigin(0.5);
+                this.add.text(GAME_WIDTH / 2, 180, 'Select Difficulty', { fontFamily: 'Arial', fontSize: '40px', color: '#ffffff' }).setOrigin(0.5);
+
+                createButton(this, GAME_WIDTH / 2, 300, 'Easy', () => {
+                    this.scene.start('GameScene', { songData: SONGS[this.songKey].difficulties.easy });
+                });
+                createButton(this, GAME_WIDTH / 2, 420, 'Normal', () => {
+                    this.scene.start('GameScene', { songData: SONGS[this.songKey].difficulties.normal });
+                });
+                createButton(this, GAME_WIDTH / 2, 540, 'Hard', () => {
+                    this.scene.start('GameScene', { songData: SONGS[this.songKey].difficulties.hard });
+                });
+
+                createButton(this, GAME_WIDTH / 2, 700, 'Back', () => {
+                    this.scene.start('LevelSelectScene');
+                }).setFontSize('32px').setBackgroundColor('#ff6347');
+            }
+        }
+
+        // --- SCENE: GAMEPLAY ---
+        class GameScene extends Phaser.Scene {
+            constructor() { super({ key: 'GameScene' }); }
+            init(data) { this.songData = data.songData; }
+            create() {
+                this.score = 0; this.combo = 0;
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x87CEEB);
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT, GAME_WIDTH, 200, 0x90EE90).setOrigin(0.5, 1);
+                LANES.forEach((laneX, i) => this.add.rectangle(laneX, GAME_HEIGHT / 2, 100, GAME_HEIGHT, 0x000000, i % 2 === 0 ? 0.1 : 0.2));
+                this.hitZone = this.add.rectangle(GAME_WIDTH / 2, HIT_ZONE_Y, 420, 10, 0xffffff, 0.8);
+                this.keyIndicators = [];
+                ['D', 'F', 'J', 'K'].forEach((key, i) => {
+                    const indicator = this.add.circle(LANES[i], HIT_ZONE_Y, 45, 0xffffff, 0.3);
+                    this.add.text(LANES[i], HIT_ZONE_Y, key, { fontSize: '48px', color: '#ffffff' }).setOrigin(0.5);
+                    this.keyIndicators.push(indicator);
+                });
+                
+                this.scoreText = this.add.text(20, 20, 'Score: 0', { fontSize: '32px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setDepth(10);
+                this.comboText = this.add.text(GAME_WIDTH - 20, 20, 'Combo: 0', { fontSize: '32px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(1, 0).setDepth(10);
+                this.feedbackText = this.add.text(GAME_WIDTH / 2, 200, '', { fontSize: '48px', color: '#FFD700', stroke: '#000000', strokeThickness: 6 }).setOrigin(0.5).setDepth(10);
+                
+                this.notes = this.physics.add.group();
+                this.keys = this.input.keyboard.addKeys('D,F,J,K');
+                this.keys.D.on('down', () => this.checkHit(0)); this.keys.F.on('down', () => this.checkHit(1));
+                this.keys.J.on('down', () => this.checkHit(2)); this.keys.K.on('down', () => this.checkHit(3));
+                this.setupAudio();
+            }
+
+            shutdown() {
+                // *** PERUBAHAN DI SINI: Membersihkan Tone.js dengan lebih menyeluruh ***
+                Tone.Transport.stop();
+                Tone.Transport.cancel(0);
+                if (this.noteSequence) {
+                    this.noteSequence.clear().dispose();
+                }
+                if (this.synth) {
+                    this.synth.dispose();
+                }
+                Tone.Transport.position = 0;
+            }
+
+            setupAudio() {
+                // *** PERUBAHAN DI SINI: Memastikan Transport dalam keadaan siap sebelum memulai ***
+                if (Tone.Transport.state === 'started') {
+                    Tone.Transport.stop();
+                    Tone.Transport.cancel(0);
+                }
+                Tone.Transport.position = 0;
+
+                this.synth = new Tone.Synth().toDestination();
+                this.noteSequence = new Tone.Part((time, value) => {
+                    if (this.scene.isActive()) { 
+                        if (value.lane !== null) {
+                            this.spawnNote(value.lane);
+                            this.synth.triggerAttackRelease(value.note, "8n", time);
+                        } else {
+                            this.time.delayedCall(3000, () => {
+                                if (this.scene.isActive()) {
+                                    this.scene.start('GameOverScene', { score: this.score });
+                                }
+                            });
+                        }
+                    }
+                }, this.songData.beatmap.map(note => ({ time: note[0], lane: note[1], note: note[2] }))).start(0);
+                
+                Tone.Transport.bpm.value = this.songData.bpm;
+                Tone.Transport.start('+0.1'); // Memberi sedikit jeda sebelum mulai
+            }
+
+            spawnNote(laneIndex) {
+                const note = this.notes.create(LANES[laneIndex], -50, 'cow').setScale(0.6);
+                note.setVelocityY(NOTE_SPEED); note.setData('lane', laneIndex);
+            }
+            checkHit(laneIndex) {
+                this.tweens.add({ targets: this.keyIndicators[laneIndex], fillAlpha: 0.8, duration: 100, yoyo: true });
+                let closestNote = null, minDistance = Infinity;
+                this.notes.getChildren().forEach(note => {
+                    if (note.getData('lane') === laneIndex) {
+                        const distance = Math.abs(note.y - HIT_ZONE_Y);
+                        if (distance < minDistance) { minDistance = distance; closestNote = note; }
+                    }
+                });
+                if (closestNote && minDistance < 100) {
+                    let feedback = '', points = 0;
+                    if (minDistance < 30) { feedback = 'Perfect!'; points = 100; }
+                    else if (minDistance < 60) { feedback = 'Great!'; points = 50; }
+                    else { feedback = 'Good'; points = 25; }
+                    this.combo++; this.score += points + this.combo;
+                    this.showFeedback(feedback, '#FFD700'); closestNote.destroy();
+                } else { this.combo = 0; this.showFeedback('Miss!', '#FF0000'); }
+                this.updateUI();
+            }
+            showFeedback(text, color) {
+                this.feedbackText.setText(text).setColor(color).setAlpha(1);
+                this.tweens.add({ targets: this.feedbackText, alpha: 0, y: 150, duration: 500, ease: 'Power2', onComplete: () => this.feedbackText.setY(200) });
+            }
+            updateUI() {
+                this.scoreText.setText('Score: ' + this.score); this.comboText.setText('Combo: ' + this.combo);
+            }
+            update() {
+                this.notes.getChildren().forEach(note => {
+                    if (note.y > HIT_ZONE_Y + 100) {
+                        this.combo = 0; this.updateUI();
+                        this.showFeedback('Missed!', '#FF6347'); note.destroy();
+                    }
+                });
+            }
+        }
+
+        // --- SCENE: GAME OVER ---
+        class GameOverScene extends Phaser.Scene {
+            constructor() { super({ key: 'GameOverScene' }); }
+            init(data) { this.finalScore = data.score; }
+            create() {
+                this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7);
+                this.add.text(GAME_WIDTH / 2, 200, 'Game Over!', { fontFamily: 'Arial', fontSize: '64px', color: '#ffffff' }).setOrigin(0.5);
+                this.add.text(GAME_WIDTH / 2, 350, 'Your Final Score:', { fontFamily: 'Arial', fontSize: '32px', color: '#dddddd' }).setOrigin(0.5);
+                this.add.text(GAME_WIDTH / 2, 420, this.finalScore, { fontFamily: 'Arial', fontSize: '80px', color: '#FFD700' }).setOrigin(0.5);
+                createButton(this, GAME_WIDTH / 2, 600, 'Select Another Song', () => {
+                    this.scene.start('LevelSelectScene');
+                });
+            }
+        }
+
+        // --- PHASER CONFIGURATION ---
+        const config = {
+            type: Phaser.AUTO,
+            width: GAME_WIDTH,
+            height: GAME_HEIGHT,
+            parent: 'game-container',
+            physics: { default: 'arcade', arcade: { gravity: { y: 0 } } },
+            scene: [MainMenuScene, LevelSelectScene, DifficultySelectScene, GameScene, GameOverScene]
+        };
+
+        const game = new Phaser.Game(config);
+    </script>
+</body>
+</html>
